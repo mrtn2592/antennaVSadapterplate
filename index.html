@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESA SATCOM Antenna Fairing Simulator — Fuselage Cross-Section</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --antenna: #f59e0b;
+      --fairing: #10b981;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 6px 0;
+      color: var(--accent);
+      text-align: center;
+    }
+    p.subtitle {
+      margin: 0 0 20px 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      text-align: center;
+      max-width: 850px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+      width: 100%;
+      max-width: 1240px;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    .control-group {
+      margin-bottom: 18px;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .val-badge {
+      color: var(--accent);
+      font-family: monospace;
+      font-size: 0.95rem;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .preset-btns {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    button {
+      flex: 1;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.15s;
+    }
+    button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .metric-box {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .metric-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .metric-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-family: monospace;
+    }
+    .canvas-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    svg {
+      width: 100%;
+      height: 520px;
+      background: radial-gradient(circle at 50% 80%, #1e293b 0%, #0f172a 75%);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Aerodynamic Integration Simulator — Flat Panel SATCOM Antenna (ESA)</h1>
+  <p class="subtitle">
+    Cross-sectional visualization of the impact of antenna width (W) and height (H) on the tangential spread of the aerodynamic fairing skirt and the resulting drag-inducing frontal area.
+  </p>
+
+  <div class="layout">
+    <!-- Control Panel -->
+    <div class="card">
+      <div class="preset-btns">
+        <button onclick="setFuselage(1980)">Single-Aisle (R = 1.98 m)</button>
+        <button onclick="setFuselage(2820)">Wide-Body (R = 2.82 m)</button>
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Antenna Width (W)</span>
+          <span class="val-badge" id="val-W">800 mm</span>
+        </div>
+        <input type="range" id="slider-W" min="300" max="1600" step="10" value="800">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Antenna Height (H)</span>
+          <span class="val-badge" id="val-H">70 mm</span>
+        </div>
+        <input type="range" id="slider-H" min="15" max="220" step="5" value="70">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Fuselage Radius (R)</span>
+          <span class="val-badge" id="val-R">1980 mm</span>
+        </div>
+        <input type="range" id="slider-R" min="1500" max="3200" step="20" value="1980">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Fairing Skirt Fineness Ratio (k)</span>
+          <span class="val-badge" id="val-K">3.5x</span>
+        </div>
+        <input type="range" id="slider-K" min="1.8" max="6.0" step="0.1" value="3.5">
+      </div>
+
+      <hr style="border:0; border-top:1px solid var(--border); margin: 16px 0;">
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">Corner Curvature Gap</div>
+          <div class="metric-value" id="m-gap" style="color:#f87171;">0 mm</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Total Edge Step (H + Gap)</div>
+          <div class="metric-value" id="m-step" style="color:var(--antenna);">0 mm</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Total Fuselage Arc Footprint</div>
+          <div class="metric-value" id="m-arc" style="color:var(--fairing);">0 mm</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Lateral Skirt Extension</div>
+          <div class="metric-value" id="m-skirt-ext" style="color:var(--fairing);">0 mm</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Bare Antenna Frontal Area</div>
+          <div class="metric-value" id="m-area-ant">0 cm²</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Total Frontal Area (Drag)</div>
+          <div class="metric-value" id="m-area-tot" style="color:var(--accent);">0 cm²</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SVG Graphic Area -->
+    <div class="card canvas-container">
+      <svg id="svg-view" viewBox="-1200 -450 2400 1100" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+            <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="3,3" opacity="0.5"/>
+          </pattern>
+        </defs>
+
+        <!-- Background Grid (1 square = 100 mm) -->
+        <rect x="-1200" y="-450" width="2400" height="1100" fill="url(#grid)" />
+
+        <!-- Fuselage Symmetry Axis -->
+        <line x1="0" y1="-420" x2="0" y2="650" stroke="#475569" stroke-width="2" stroke-dasharray="10,6" />
+
+        <!-- Full Fairing Zone (skirt + void under antenna) -->
+        <path id="fairing-fill" fill="rgba(16, 185, 129, 0.22)" stroke="#10b981" stroke-width="5" />
+
+        <!-- Curvature Gap under Antenna Corners -->
+        <path id="gap-fill" fill="rgba(239, 68, 68, 0.28)" stroke="none" />
+
+        <!-- Fuselage (Upper Circular Arc) -->
+        <path id="fuselage-arc" fill="#0f172a" stroke="#38bdf8" stroke-width="6" />
+
+        <!-- Rectangular ESA Antenna -->
+        <rect id="antenna-rect" fill="rgba(245, 158, 11, 0.88)" stroke="#fef08a" stroke-width="3" rx="3" />
+
+        <!-- Tangent Lines at Attachment Points -->
+        <line id="tangent-left" stroke="#10b981" stroke-width="2" stroke-dasharray="6,6" opacity="0.85" />
+        <line id="tangent-right" stroke="#10b981" stroke-width="2" stroke-dasharray="6,6" opacity="0.85" />
+
+        <!-- Tangency Points on Fuselage -->
+        <circle id="pt-left" r="8" fill="#10b981" stroke="#0f172a" stroke-width="2" />
+        <circle id="pt-right" r="8" fill="#10b981" stroke="#0f172a" stroke-width="2" />
+
+        <!-- Dynamic Dimensions -->
+        <g id="dimensions" font-size="26" fill="#f8fafc" text-anchor="middle" font-weight="600"></g>
+      </svg>
+
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> Fuselage Skin (Radius R)</div>
+        <div class="legend-item"><span class="dot" style="background:#f59e0b;"></span> Flat SATCOM Antenna (W × H)</div>
+        <div class="legend-item"><span class="dot" style="background:rgba(239,68,68,0.6);"></span> Geometric Curvature Gap Under Corners</div>
+        <div class="legend-item"><span class="dot" style="background:#10b981;"></span> Tangential Aerodynamic Fairing Skirt</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sliderW = document.getElementById('slider-W');
+    const sliderH = document.getElementById('slider-H');
+    const sliderR = document.getElementById('slider-R');
+    const sliderK = document.getElementById('slider-K');
+
+    function setFuselage(r) {
+      sliderR.value = r;
+      updateSimulation();
+    }
+
+    function updateSimulation() {
+      const W = parseFloat(sliderW.value);
+      const H = parseFloat(sliderH.value);
+      const R = parseFloat(sliderR.value);
+      const K = parseFloat(sliderK.value);
+
+      document.getElementById('val-W').textContent = W + ' mm';
+      document.getElementById('val-H').textContent = H + ' mm';
+      document.getElementById('val-R').textContent = R + ' mm';
+      document.getElementById('val-K').textContent = K.toFixed(1) + 'x';
+
+      // In SVG coordinates, the fuselage crown is at (0, 0), and the Y-axis points DOWNWARD.
+      // The fuselage circle center is therefore at (0, R).
+      // A point at polar angle theta on the fuselage has SVG coordinates:
+      // x(theta) = R * sin(theta)
+      // y(theta) = R - R * cos(theta)
+
+      const halfW = W / 2;
+      const thetaAnt = Math.asin(Math.min(0.95, halfW / R));
+
+      // Height of the gap under the lower antenna corner (curvature gap)
+      const yFuselageAtEdge = R - Math.sqrt(R * R - halfW * halfW);
+      const gap = yFuselageAtEdge;
+      const totalStep = H + gap;
+
+      // Additional angle required for the aerodynamic skirt to blend tangentially into the fuselage
+      const deltaThetaSkirt = (K * totalStep) / R;
+      const thetaTangent = Math.min(Math.PI * 0.48, thetaAnt + deltaThetaSkirt);
+
+      // Coordinates of tangency point P3 (right side)
+      const xT = R * Math.sin(thetaTangent);
+      const yT = R - R * Math.cos(thetaTangent);
+
+      // Unit tangent vector to the fuselage at P3 (pointing toward the crown)
+      const tx = -Math.sin(thetaTangent);
+      const ty = -Math.cos(thetaTangent);
+
+      // Skirt starting point: upper antenna corner P0 = (halfW, -H)
+      // To ensure exact tangency at P3 and a streamlined transition from P0:
+      const dist = Math.hypot(xT - halfW, yT - (-H));
+      const ctrlLen = dist * 0.42;
+
+      // Cubic Bezier control points (right side)
+      const p0x = halfW, p0y = -H;
+      const p1x = halfW + ctrlLen * 0.85, p1y = -H;
+      const p2x = xT + tx * ctrlLen, p2y = yT + ty * ctrlLen;
+      const p3x = xT, p3y = yT;
+
+      // Update fuselage arc (from -75° to +75°)
+      const maxAng = Math.PI * 0.42;
+      const fxStart = -R * Math.sin(maxAng);
+      const fyStart = R - R * Math.cos(maxAng);
+      const fxEnd = R * Math.sin(maxAng);
+      const fyEnd = fyStart;
+      const fuselagePath = `M ${fxStart} ${fyStart} A ${R} ${R} 0 0 1 ${fxEnd} ${fyEnd} L ${fxEnd} 900 L ${fxStart} 900 Z`;
+      document.getElementById('fuselage-arc').setAttribute('d', fuselagePath);
+
+      // Update antenna rectangle resting at y = 0 (fuselage crown)
+      const antRect = document.getElementById('antenna-rect');
+      antRect.setAttribute('x', -halfW);
+      antRect.setAttribute('y', -H);
+      antRect.setAttribute('width', W);
+      antRect.setAttribute('height', H);
+
+      // Update corner curvature gap (between y = 0 and the fuselage arc)
+      const xAntArc = R * Math.sin(thetaAnt);
+      const yAntArc = R - R * Math.cos(thetaAnt);
+      const gapPath = `
+        M ${-halfW} 0
+        L ${halfW} 0
+        L ${xAntArc} ${yAntArc}
+        A ${R} ${R} 0 0 0 ${-xAntArc} ${yAntArc}
+        Z
+      `;
+      document.getElementById('gap-fill').setAttribute('d', gapPath);
+
+      // Update full aerodynamic fairing (left + top + right + return along fuselage arc)
+      const fairingPath = `
+        M ${-p3x} ${p3y}
+        C ${-p2x} ${p2y}, ${-p1x} ${p1y}, ${-p0x} ${p0y}
+        L ${p0x} ${p0y}
+        C ${p1x} ${p1y}, ${p2x} ${p2y}, ${p3x} ${p3y}
+        A ${R} ${R} 0 0 0 ${-p3x} ${p3y}
+        Z
+      `;
+      document.getElementById('fairing-fill').setAttribute('d', fairingPath);
+
+      // Tangency points and tangent lines
+      document.getElementById('pt-right').setAttribute('cx', p3x);
+      document.getElementById('pt-right').setAttribute('cy', p3y);
+      document.getElementById('pt-left').setAttribute('cx', -p3x);
+      document.getElementById('pt-left').setAttribute('cy', p3y);
+
+      const tanExtend = 180;
+      const tanRight = document.getElementById('tangent-right');
+      tanRight.setAttribute('x1', p3x - tx * tanExtend);
+      tanRight.setAttribute('y1', p3y - ty * tanExtend);
+      tanRight.setAttribute('x2', p3x + tx * tanExtend * 1.4);
+      tanRight.setAttribute('y2', p3y + ty * tanExtend * 1.4);
+
+      const tanLeft = document.getElementById('tangent-left');
+      tanLeft.setAttribute('x1', -p3x + tx * tanExtend);
+      tanLeft.setAttribute('y1', p3y - ty * tanExtend);
+      tanLeft.setAttribute('x2', -p3x - tx * tanExtend * 1.4);
+      tanLeft.setAttribute('y2', p3y + ty * tanExtend * 1.4);
+
+      // Numerical integration of cross-sectional areas via trapezoidal rule along the Bezier curve
+      const areaChordGap = halfW * yAntArc - (R * R * thetaAnt - halfW * (R - yAntArc));
+      const areaAntennaAndGap = W * H + Math.max(0, areaChordGap);
+
+      // Integration of both lateral skirts between x = halfW and x = xT
+      let skirtAreaOneSide = 0;
+      const steps = 60;
+      let prevX = p0x;
+      let prevYCurve = p0y;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const mt = 1 - t;
+        const bx = mt*mt*mt*p0x + 3*mt*mt*t*p1x + 3*mt*t*t*p2x + t*t*t*p3x;
+        const by = mt*mt*mt*p0y + 3*mt*mt*t*p1y + 3*mt*t*t*p2y + t*t*t*p3y;
+        const dx = bx - prevX;
+        const xm = 0.5 * (bx + prevX);
+        const ymCurve = 0.5 * (by + prevYCurve);
+        const ymFus = R - Math.sqrt(Math.max(0, R*R - xm*xm));
+        const heightLocal = Math.max(0, ymFus - ymCurve);
+        skirtAreaOneSide += heightLocal * dx;
+        prevX = bx;
+        prevYCurve = by;
+      }
+
+      const totalAreaMM2 = areaAntennaAndGap + 2 * skirtAreaOneSide;
+      const antOnlyMM2 = W * H;
+
+      // Total curvilinear footprint on fuselage
+      const arcTotal = 2 * R * thetaTangent;
+      const skirtLatExt = 2 * R * deltaThetaSkirt;
+
+      // Display metrics
+      document.getElementById('m-gap').textContent = gap.toFixed(1) + ' mm';
+      document.getElementById('m-step').textContent = totalStep.toFixed(1) + ' mm';
+      document.getElementById('m-arc').textContent = Math.round(arcTotal) + ' mm';
+      document.getElementById('m-skirt-ext').textContent = '+' + Math.round(skirtLatExt) + ' mm';
+      document.getElementById('m-area-ant').textContent = Math.round(antOnlyMM2 / 100) + ' cm²';
+      document.getElementById('m-area-tot').textContent =
+        Math.round(totalAreaMM2 / 100) + ' cm² (×' + (totalAreaMM2 / antOnlyMM2).toFixed(2) + ')';
+
+      // Dynamic annotations on SVG
+      const dimGroup = document.getElementById('dimensions');
+      dimGroup.innerHTML = `
+        <!-- Antenna Width & Height Dimension -->
+        <line x1="${-halfW}" y1="${-H - 55}" x2="${halfW}" y2="${-H - 55}" stroke="#f59e0b" stroke-width="3" />
+        <line x1="${-halfW}" y1="${-H - 70}" x2="${-halfW}" y2="${-H - 15}" stroke="#f59e0b" stroke-width="2" />
+        <line x1="${halfW}" y1="${-H - 70}" x2="${halfW}" y2="${-H - 15}" stroke="#f59e0b" stroke-width="2" />
+        <text x="0" y="${-H - 72}" fill="#fef08a">W = ${W} mm | H = ${H} mm</text>
+
+        <!-- Total Fairing Footprint Dimension -->
+        <line x1="${-p3x}" y1="${p3y + 75}" x2="${p3x}" y2="${p3y + 75}" stroke="#10b981" stroke-width="3" />
+        <line x1="${-p3x}" y1="${p3y + 10}" x2="${-p3x}" y2="${p3y + 90}" stroke="#10b981" stroke-width="2" />
+        <line x1="${p3x}" y1="${p3y + 10}" x2="${p3x}" y2="${p3y + 90}" stroke="#10b981" stroke-width="2" />
+        <text x="0" y="${p3y + 115}" fill="#6ee7b7">Fuselage Footprint (Arc) = ${Math.round(arcTotal)} mm (Projected Span = ${Math.round(2*p3x)} mm)</text>
+      `;
+    }
+
+    [sliderW, sliderH, sliderR, sliderK].forEach(s => s.addEventListener('input', updateSimulation));
+    updateSimulation();
+  </script>
+</body>
+</html>
